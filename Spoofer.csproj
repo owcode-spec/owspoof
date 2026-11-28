@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Company>owspoofer</Company>
+    <Product>owspoofer</Product>
+    <Authors>owspoofer</Authors>
+    <AssemblyName>owspoofer</AssemblyName>
+    <RootNamespace>owspoofer</RootNamespace>
+    <ApplicationIcon>Resources\Icon\owspoofer.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Resources\Fonts\Inter-Regular.ttf" />
+  </ItemGroup>
+
+
+</Project>

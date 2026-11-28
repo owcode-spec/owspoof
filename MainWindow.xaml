@@ -1,0 +1,153 @@
+<Window x:Class="Spoofer.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d"
+        Title="OWCODE"
+        Height="650" Width="950"
+        MinHeight="500" MinWidth="800"
+        Style="{StaticResource WindowBaseStyle}"
+        WindowStyle="None"
+        AllowsTransparency="True"
+        WindowStartupLocation="CenterScreen"
+        MouseLeftButtonDown="Window_MouseLeftButtonDown"
+        Loaded="Window_Loaded">
+
+    <Grid>
+        <!-- Живой фон: мягкие редкие частицы -->
+        <Canvas x:Name="StarCanvas" Background="Transparent" />
+
+        <!-- Кнопки управления окном (без развернуть) -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,8,12,0">
+            <Button x:Name="BtnMinimize" Content="―" Width="36" Height="32"
+                    Style="{StaticResource WindowControlButton}"
+                    Click="BtnMinimize_Click" />
+            <Button x:Name="BtnClose" Content="✕" Width="36" Height="32"
+                    Style="{StaticResource WindowControlCloseButton}"
+                    Click="BtnClose_Click" />
+        </StackPanel>
+
+        <Grid Margin="12">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="240" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <!-- ===== ЛЕВЫЙ САЙДБАР (компактный, как у Mason) ===== -->
+            <Border Grid.Column="0" Style="{StaticResource PanelStyle}">
+                <Border.Effect>
+                    <DropShadowEffect Color="#000000" BlurRadius="24" ShadowDepth="0" Opacity="0.4" />
+                </Border.Effect>
+                <StackPanel Margin="14,16">
+                    <!-- Логотип OWCODE -->
+                    <StackPanel Orientation="Horizontal" Margin="0,0,0,28" HorizontalAlignment="Center">
+                        <Path Data="M12 2L1 21h22L12 2zm0 2.5L6.5 15h11L12 4.5z"
+                              Width="32" Height="32" Fill="#3B82F6" Stretch="Uniform" Margin="0,0,12,0" />
+                        <TextBlock Text="OWCODE" FontFamily="{StaticResource InterFont}" FontSize="20"
+                                   FontWeight="Bold" Foreground="#FFFFFF" />
+                    </StackPanel>
+
+                    <!-- Продукты -->
+                    <TextBlock Text="ПРОДУКТЫ" Style="{StaticResource SectionLabelMason}"
+                               Margin="0,0,0,14" />
+
+                    <!-- owcodespoof — карточка продукта как у Mason (тёмная, стрелка вправо) -->
+                    <Button Style="{StaticResource ProductCardButton}"
+                            Margin="0,0,0,16"
+                            Click="BtnProduct_Click">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="owcodespoof" FontFamily="{StaticResource InterFont}"
+                                       FontSize="18" Foreground="#FFFFFF" />
+                            <Path Data="M4 4L8 8L4 12" Stroke="#FFFFFF" StrokeThickness="1"
+                                  HorizontalAlignment="Right" VerticalAlignment="Center" Margin="16,0,0,0" />
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Лицензия -->
+                    <TextBlock Text="ЛИЦЕНЗИЯ" Style="{StaticResource SectionLabelMason}"
+                               Margin="0,18,0,12" />
+
+                    <!-- Кнопка добавить ключ (как у Mason внизу сайдбара) -->
+                    <Button Content="🔑  Добавить ключ"
+                            Style="{StaticResource LicenseButton}"
+                            Height="44" Margin="0,0,0,0"
+                            HorizontalAlignment="Stretch" Click="BtnAddKey_Click" />
+
+                    <!-- Статус онлайн -->
+                    <StackPanel Orientation="Horizontal" Margin="0,26,0,0" VerticalAlignment="Center">
+                        <Ellipse Width="11" Height="11" Fill="#34D399" Margin="0,0,11,0">
+                            <Ellipse.Triggers>
+                                <EventTrigger RoutedEvent="Loaded">
+                                    <BeginStoryboard>
+                                        <Storyboard RepeatBehavior="Forever">
+                                            <DoubleAnimation Storyboard.TargetProperty="Opacity"
+                                                             From="1" To="0.4" Duration="0:0:1.5"
+                                                             AutoReverse="True" />
+                                        </Storyboard>
+                                    </BeginStoryboard>
+                                </EventTrigger>
+                            </Ellipse.Triggers>
+                        </Ellipse>
+                        <TextBlock Text="Онлайн" FontFamily="{StaticResource InterFont}"
+                                   FontSize="14" Foreground="#34D399" FontWeight="SemiBold" />
+                    </StackPanel>
+
+                    <TextBlock Text="Версия 1.0.0" FontFamily="{StaticResource InterFont}"
+                               FontSize="13" Foreground="{StaticResource TextMutedBrush}"
+                               Margin="0,12,0,0" Opacity="0.7" />
+
+                    <TextBlock Text="owcode" Style="{StaticResource WatermarkText}"
+                               FontSize="24" Foreground="#60A5FA" Cursor="Hand" MouseLeftButtonDown="OwcodeWatermark_Click"
+                               Margin="0,20,0,0" HorizontalAlignment="Center" FontWeight="Medium" />
+                </StackPanel>
+            </Border>
+
+            <!-- ===== ПРАВАЯ ПАНЕЛЬ (компактная, как у Mason) ===== -->
+            <StackPanel Grid.Column="1" Margin="16,16">
+
+                <!-- Заголовок продукта -->
+                <TextBlock Text="owcodespoof"
+                           FontFamily="{StaticResource InterFont}" FontSize="24"
+                           FontWeight="SemiBold" Foreground="#FFFFFF" Margin="0,0,0,20" />
+
+                <!-- Карточка информации о подписке -->
+                <Border Style="{StaticResource CardStyleMason}" Padding="20" Margin="0,0,0,20">
+                    <StackPanel>
+                        <TextBlock Text="Информация о подписке"
+                                   FontFamily="{StaticResource InterFont}" FontSize="12"
+                                   FontWeight="SemiBold" Foreground="#94A3B8"
+                                   Margin="0,0,0,14" Opacity="0.9" />
+
+                        <TextBlock x:Name="KeyInfoText" Text="Ваш ключ: —"
+                                   FontFamily="{StaticResource InterFont}" FontSize="16"
+                                   Foreground="#FFFFFF" Margin="0,0,0,8" />
+                        <TextBlock x:Name="ExpireInfoText" Text="Истекает через: —"
+                                   FontFamily="{StaticResource InterFont}" FontSize="15"
+                                   Foreground="#CBD5E1" Margin="0,0,0,8" />
+                        <TextBlock x:Name="LastUpdateText" Text="Последнее обновление: —"
+                                   FontFamily="{StaticResource InterFont}" FontSize="13"
+                                   Foreground="#94A3B8" Margin="0,0,0,0" Opacity="0.8" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Кнопка Запустить (тёмная, с иконкой play, как у Mason) -->
+                <Button x:Name="BtnRun" Content="▶  Запустить"
+                        Style="{StaticResource RunButtonMason}"
+                        Height="44" Margin="0,0,0,0"
+                        HorizontalAlignment="Stretch" Click="BtnRun_Click" />
+
+                <!-- Поле для логов -->
+                <Border Style="{StaticResource CardStyleMason}" Padding="14" Margin="0,20,0,0" Height="120">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <TextBlock x:Name="LogTextBox"
+                                   FontFamily="Consolas"
+                                   FontSize="13"
+                                   Foreground="#A0A0A0"
+                                   TextWrapping="Wrap" />
+                    </ScrollViewer>
+                </Border>
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
