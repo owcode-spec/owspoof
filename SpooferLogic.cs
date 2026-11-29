@@ -3,8 +3,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Management;
 using System.Net.NetworkInformation;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 
 namespace Spoofer
@@ -137,6 +139,8 @@ namespace Spoofer
             OnLog?.Invoke(tag, before, after, success);
         }
 
+        private static readonly string BackupFilePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "backup.json");
+
         private static void CheckAdmin()
         {
             var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
@@ -177,6 +181,12 @@ namespace Spoofer
                             string identifierAfter = GetRandomDiskName();
                             string serialAfter = RandomId(14);
 
+                            string scsiBusPath = $"HARDWARE\\DEVICEMAP\\Scsi\\{port}\\{bus}\\Target Id 0\\Logical Unit Id 0";
+                            BackupRegistryValue(scsiBusPath, "DeviceIdentifierPage", $"{scsiBusPath}|DeviceIdentifierPage");
+                            BackupRegistryValue(scsiBusPath, "Identifier", $"{scsiBusPath}|Identifier");
+                            BackupRegistryValue(scsiBusPath, "InquiryData", $"{scsiBusPath}|InquiryData");
+                            BackupRegistryValue(scsiBusPath, "SerialNumber", $"{scsiBusPath}|SerialNumber");
+
                             scsiBus.SetValue("DeviceIdentifierPage", Encoding.UTF8.GetBytes(serialAfter));
                             scsiBus.SetValue("Identifier", identifierAfter);
                             scsiBus.SetValue("InquiryData", Encoding.UTF8.GetBytes(identifierAfter));
@@ -203,6 +213,10 @@ namespace Spoofer
 
                             string serialBefore = disk.GetValue("SerialNumber")?.ToString() ?? "";
                             string serialAfter = RandomId(14);
+
+                            string ideDiskPath = $"SYSTEM\\CurrentControlSet\\Enum\\{controllerId}\\{diskId}";
+                            BackupRegistryValue(ideDiskPath, "SerialNumber", $"{ideDiskPath}|SerialNumber");
+
                             disk.SetValue("SerialNumber", serialAfter);
 
                             WriteLog("disk", $"IDE Disk {diskId} Serial: {serialBefore}",
@@ -239,7 +253,29 @@ namespace Spoofer
                     string macBefore = networkAdapter.GetValue("NetworkAddress")?.ToString() ?? "(не задан)";
                     string macAfter = RandomMac();
 
+                    string netClassPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e972-e325-11ce-bfc1-08002be10318}";
+                    BackupRegistryValue($"{netClassPath}\\{adapter}", "NetworkAddress", $"{netClassPath}\\{adapter}|NetworkAddress");
+
                     networkAdapter.SetValue("NetworkAddress", macAfter);
+
+                    // Проверка существования адаптера перед отключением/включением
+                    var allIfaces = NetworkInterface.GetAllNetworkInterfaces();
+                    bool adapterExists = false;
+                    foreach (var ni in allIfaces)
+                    {
+                        if (ni.Id == adapterId)
+                        {
+                            adapterExists = true;
+                            break;
+                        }
+                    }
+
+                    if (!adapterExists)
+                    {
+                        WriteLog("mac", $"Adapter {adapterId}", "Адаптер не найден, пропущен");
+                        continue;
+                    }
+
                     LocalAreaConection(adapterId, false);
                     LocalAreaConection(adapterId, true);
 
@@ -264,6 +300,10 @@ namespace Spoofer
 
                 string before = hwGuid.GetValue("HwProfileGuid")?.ToString() ?? "(не задан)";
                 string after = Guid.NewGuid().ToString();
+
+                string hwGuidPath = "SYSTEM\\CurrentControlSet\\Control\\IDConfigDB\\Hardware Profiles\\0001";
+                BackupRegistryValue(hwGuidPath, "HwProfileGuid", $"{hwGuidPath}|HwProfileGuid");
+
                 hwGuid.DeleteValue("HwProfileGuid", false);
                 hwGuid.SetValue("HwProfileGuid", after);
 
@@ -285,6 +325,10 @@ namespace Spoofer
 
                 string before = machineIdKey.GetValue("MachineId")?.ToString() ?? "(не задан)";
                 string after = Guid.NewGuid().ToString();
+
+                string machineIdPath = "SOFTWARE\\Microsoft\\SQMClient";
+                BackupRegistryValue(machineIdPath, "MachineId", $"{machineIdPath}|MachineId");
+
                 machineIdKey.DeleteValue("MachineId", false);
                 machineIdKey.SetValue("MachineId", after);
 
@@ -309,6 +353,10 @@ namespace Spoofer
 
                 var rnd = new Random();
                 string date = $"{rnd.Next(1, 13):D2}/{rnd.Next(1, 31):D2}/{rnd.Next(1990, 2023)}";
+
+                string biosPath = "SYSTEM\\CurrentControlSet\\Control\\SystemInformation";
+                BackupRegistryValue(biosPath, "BIOSReleaseDate", $"{biosPath}|BIOSReleaseDate");
+
                 sysInfo.SetValue("BIOSReleaseDate", date);
 
                 WriteLog("bios", $"BIOSReleaseDate: {before}", $"BIOSReleaseDate: {date}");
@@ -329,6 +377,10 @@ namespace Spoofer
 
                 string before = cryptoKey.GetValue("MachineGuid")?.ToString() ?? "(не задан)";
                 string after = RandomIdprid2(32);
+
+                string cryptoPath = "SOFTWARE\\Microsoft\\Cryptography";
+                BackupRegistryValue(cryptoPath, "MachineGuid", $"{cryptoPath}|MachineGuid");
+
                 cryptoKey.SetValue("MachineGuid", after);
 
                 WriteLog("machineguid", $"MachineGuid: {before}", $"MachineGuid: {after}");
@@ -352,6 +404,12 @@ namespace Spoofer
                 if (cnKey == null) throw new Exception("ComputerName ключ не найден");
 
                 originalName = cnKey.GetValue("ComputerName")?.ToString() ?? "";
+
+                string cnPath = "SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ComputerName";
+                BackupRegistryValue(cnPath, "ComputerName", $"{cnPath}|ComputerName");
+                BackupRegistryValue(cnPath, "ActiveComputerName", $"{cnPath}|ActiveComputerName");
+                BackupRegistryValue(cnPath, "ComputerNamePhysicalDnsDomain", $"{cnPath}|ComputerNamePhysicalDnsDomain");
+
                 cnKey.SetValue("ComputerName", newName);
                 cnKey.SetValue("ActiveComputerName", newName);
                 cnKey.SetValue("ComputerNamePhysicalDnsDomain", "");
@@ -360,6 +418,11 @@ namespace Spoofer
                     "SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ActiveComputerName", true);
                 if (acnKey != null)
                 {
+                    string acnPath = "SYSTEM\\CurrentControlSet\\Control\\ComputerName\\ActiveComputerName";
+                    BackupRegistryValue(acnPath, "ComputerName", $"{acnPath}|ComputerName");
+                    BackupRegistryValue(acnPath, "ActiveComputerName", $"{acnPath}|ActiveComputerName");
+                    BackupRegistryValue(acnPath, "ComputerNamePhysicalDnsDomain", $"{acnPath}|ComputerNamePhysicalDnsDomain");
+
                     acnKey.SetValue("ComputerName", newName);
                     acnKey.SetValue("ActiveComputerName", newName);
                     acnKey.SetValue("ComputerNamePhysicalDnsDomain", "");
@@ -369,6 +432,10 @@ namespace Spoofer
                     "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters", true);
                 if (hostKey != null)
                 {
+                    string tcpipPath = "SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters";
+                    BackupRegistryValue(tcpipPath, "Hostname", $"{tcpipPath}|Hostname");
+                    BackupRegistryValue(tcpipPath, "NV Hostname", $"{tcpipPath}|NV Hostname");
+
                     hostKey.SetValue("Hostname", newName);
                     hostKey.SetValue("NV Hostname", newName);
                 }
@@ -382,6 +449,10 @@ namespace Spoofer
                         using var ifaceKey = ifacesKey.OpenSubKey(iface, true);
                         if (ifaceKey != null)
                         {
+                            string ifacePath = $"SYSTEM\\CurrentControlSet\\Services\\Tcpip\\Parameters\\Interfaces\\{iface}";
+                            BackupRegistryValue(ifacePath, "Hostname", $"{ifacePath}|Hostname");
+                            BackupRegistryValue(ifacePath, "NV Hostname", $"{ifacePath}|NV Hostname");
+
                             ifaceKey.SetValue("Hostname", newName);
                             ifaceKey.SetValue("NV Hostname", newName);
                         }
@@ -409,8 +480,12 @@ namespace Spoofer
                 int id = new Random().Next(1, 9);
                 string spoofed = $"SpoofedDisplay{id}";
 
+                string runMRUPath = "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU";
                 for (int i = 0; i <= 4; i++)
+                {
+                    BackupRegistryValue(runMRUPath, $"MRU{i}", $"{runMRUPath}|MRU{i}");
                     displaySettings.SetValue($"MRU{i}", spoofed);
+                }
 
                 WriteLog("display", $"Display ID: {before}", $"Display ID: {spoofed}");
             }
@@ -431,6 +506,10 @@ namespace Spoofer
 
                 string before = efi.GetValue("VariableId")?.ToString() ?? "(не задан)";
                 string after = Guid.NewGuid().ToString();
+
+                string efiPath = @"SYSTEM\CurrentControlSet\Control\Nsi\{eb004a03-9b1a-11d4-9123-0050047759bc}\26";
+                BackupRegistryValue(efiPath, "VariableId", $"{efiPath}|VariableId");
+
                 efi.SetValue("VariableId", after);
 
                 WriteLog("efi", $"EFI VariableId: {before}", $"EFI VariableId: {after}");
@@ -452,9 +531,14 @@ namespace Spoofer
 
                 string before = smbios.GetValue("SystemSerialNumber")?.ToString() ?? "(не задан)";
                 string after = RandomId(10);
+
+                string smbiosPath = "HARDWARE\\DESCRIPTION\\System\\BIOS";
+                BackupRegistryValue(smbiosPath, "SystemSerialNumber", $"{smbiosPath}|SystemSerialNumber");
+
                 smbios.SetValue("SystemSerialNumber", after);
 
                 WriteLog("smbios", $"SystemSerialNumber: {before}", $"SystemSerialNumber: {after}");
+                SpoofSmBiosUuid();
             }
             catch (Exception ex)
             {
@@ -473,6 +557,10 @@ namespace Spoofer
 
                 string before = productKey.GetValue("ProductId")?.ToString() ?? "(не задан)";
                 string after = RandomIdprid(20);
+
+                string productPath = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+                BackupRegistryValue(productPath, "ProductId", $"{productPath}|ProductId");
+
                 productKey.SetValue("ProductId", after);
 
                 WriteLog("product", $"ProductId: {before}", $"ProductId: {after}");
@@ -494,6 +582,10 @@ namespace Spoofer
 
                 string before = key.GetValue("InstallationID")?.ToString() ?? "(не задан)";
                 string after = Guid.NewGuid().ToString();
+
+                string installPath = "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion";
+                BackupRegistryValue(installPath, "InstallationID", $"{installPath}|InstallationID");
+
                 key.SetValue("InstallationID", after);
 
                 WriteLog("installationid", $"InstallationID: {before}", $"InstallationID: {after}");
@@ -543,6 +635,10 @@ namespace Spoofer
 
                     string newDeviceId = GenerateGpuDeviceId();
 
+                    string gpuClassPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+                    BackupRegistryValue($"{gpuClassPath}\\{subkey}", "DeviceID", $"{gpuClassPath}\\{subkey}|DeviceID");
+                    BackupRegistryValue($"{gpuClassPath}\\{subkey}", "HardwareID", $"{gpuClassPath}\\{subkey}|HardwareID");
+
                     device.SetValue("DeviceID", newDeviceId);
 
                     if (device.GetValue("HardwareID") != null)
@@ -557,6 +653,126 @@ namespace Spoofer
             catch (Exception ex)
             {
                 throw new Exception("Ошибка спуфа GPU: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// Сохраняет оригинальное значение из реестра в backup.json для последующего восстановления.
+        /// backupKey должен быть уникальным идентификатором параметра (рекомендуется "keyPath|valueName").
+        /// </summary>
+        public static void BackupRegistryValue(string keyPath, string valueName, string backupKey)
+        {
+            try
+            {
+                string original = "";
+                using var key = Registry.LocalMachine.OpenSubKey(keyPath);
+                if (key == null)
+                {
+                    using var keyCU = Registry.CurrentUser.OpenSubKey(keyPath);
+                    if (keyCU != null)
+                        original = keyCU.GetValue(valueName)?.ToString() ?? "";
+                }
+                else
+                {
+                    original = key.GetValue(valueName)?.ToString() ?? "";
+                }
+
+                var dict = new Dictionary<string, string>();
+                if (File.Exists(BackupFilePath))
+                {
+                    var json = File.ReadAllText(BackupFilePath);
+                    dict = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new Dictionary<string, string>();
+                }
+                if (!dict.ContainsKey(backupKey))
+                    dict[backupKey] = original;
+
+                var options = new JsonSerializerOptions { WriteIndented = true };
+                File.WriteAllText(BackupFilePath, JsonSerializer.Serialize(dict, options));
+            }
+            catch
+            {
+                // Если бэкап не удался — не крашаем программу
+            }
+        }
+
+        /// <summary>
+        /// Восстанавливает все значения из backup.json обратно в реестр.
+        /// Пропускает значения, которые не удалось восстановить.
+        /// </summary>
+        public static void RestoreAll()
+        {
+            try
+            {
+                if (!File.Exists(BackupFilePath)) return;
+                var json = File.ReadAllText(BackupFilePath);
+                var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(json) ?? new Dictionary<string, string>();
+
+                foreach (var pair in dict)
+                {
+                    try
+                    {
+                        var parts = pair.Key.Split('|');
+                        if (parts.Length != 2) continue;
+                        string keyPath = parts[0];
+                        string valueName = parts[1];
+                        string value = pair.Value;
+
+                        using var key = Registry.LocalMachine.OpenSubKey(keyPath, true);
+                        if (key != null)
+                        {
+                            key.SetValue(valueName, value);
+                            continue;
+                        }
+                        using var keyCU = Registry.CurrentUser.OpenSubKey(keyPath, true);
+                        keyCU?.SetValue(valueName, value);
+                    }
+                    catch
+                    {
+                        // Пропускаем значения, которые не удалось восстановить
+                    }
+                }
+            }
+            catch
+            {
+                // Если файл бэкапа повреждён — продолжаем работу
+            }
+        }
+
+        /// <summary>
+        /// Меняет UUID материнской платы через WMI (Win32_ComputerSystemProduct).
+        /// Если WMI не даёт изменить — логирует ошибку, не крашит программу.
+        /// </summary>
+        public static void SpoofSmBiosUuid()
+        {
+            try
+            {
+                CheckAdmin();
+                using var searcher = new ManagementObjectSearcher("SELECT * FROM Win32_ComputerSystemProduct");
+                using var results = searcher.Get();
+                foreach (ManagementObject obj in results)
+                {
+                    try
+                    {
+                        string before = obj["UUID"]?.ToString() ?? "(не задан)";
+                        string after = Guid.NewGuid().ToString().ToUpper();
+                        obj["UUID"] = after;
+                        obj.Put();
+                        WriteLog("smbios_uuid", $"UUID: {before}", $"UUID: {after}");
+                    }
+                    catch (Exception ex)
+                    {
+                        WriteLog("smbios_uuid", "", $"Ошибка WMI Put: {ex.Message}", success: false);
+                    }
+                    finally
+                    {
+                        obj.Dispose();
+                    }
+                    break; // только первый экземпляр
+                }
+            }
+            catch (Exception ex)
+            {
+                WriteLog("smbios_uuid", "", $"Ошибка WMI: {ex.Message}", success: false);
             }
         }
 

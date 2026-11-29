@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <Resource Include="Resources\Fonts\Inter-Regular.ttf" />
+    <PackageReference Include="System.Management" Version="8.0.0" />
   </ItemGroup>
 
 

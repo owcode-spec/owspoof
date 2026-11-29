@@ -216,6 +216,7 @@ namespace Spoofer
                 SpooferLogic.SpoofDisk();
                 SpooferLogic.SpoofGuid();
                 SpooferLogic.SpoofMac();
+                SpooferLogic.SpoofGPU();
                 SpooferLogic.SpoofPcName();
                 SpooferLogic.SpoofInstallationId();
                 SpooferLogic.SpoofEfi();
@@ -247,6 +248,19 @@ namespace Spoofer
                     BtnRun.Background = Brushes.Gray;
                     BtnRun.IsEnabled = false;
                 }
+            }
+        }
+
+        private void BtnRestore_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                SpooferLogic.RestoreAll();
+                Log("Все значения восстановлены из бэкапа backup.json.", Brushes.LimeGreen);
+            }
+            catch (Exception ex)
+            {
+                Log($"Ошибка восстановления: {ex.Message}", Brushes.Red);
             }
         }
 

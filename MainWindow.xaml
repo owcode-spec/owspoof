@@ -137,6 +137,12 @@
                         Height="44" Margin="0,0,0,0"
                         HorizontalAlignment="Stretch" Click="BtnRun_Click" />
 
+                <!-- Кнопка Восстановить из бэкапа -->
+                <Button x:Name="BtnRestore" Content="🔄  Восстановить"
+                        Style="{StaticResource RunButtonMason}"
+                        Height="44" Margin="0,12,0,0"
+                        HorizontalAlignment="Stretch" Click="BtnRestore_Click" />
+
                 <!-- Поле для логов -->
                 <Border Style="{StaticResource CardStyleMason}" Padding="14" Margin="0,20,0,0" Height="120">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
