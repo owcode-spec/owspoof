@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Management;
 using System.Net.NetworkInformation;
+using System.Security;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -618,41 +619,83 @@ namespace Spoofer
             {
                 CheckAdmin();
 
-                using var gpuClass = Registry.LocalMachine.OpenSubKey(
-                    @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}", true);
-                if (gpuClass == null) throw new Exception("Класс видеокарт не найден");
+                using var baseKey = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64);
+                string gpuClassPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
+
+                using var gpuClass = baseKey.OpenSubKey(gpuClassPath, true);
+                if (gpuClass == null)
+                {
+                    WriteLog("gpu", "", "Класс видеокарт не найден", success: false);
+                    return;
+                }
 
                 foreach (string subkey in gpuClass.GetSubKeyNames())
                 {
-                    using var device = gpuClass.OpenSubKey(subkey, true);
-                    if (device == null) continue;
-
-                    string driverDesc = device.GetValue("DriverDesc")?.ToString() ?? "";
-                    if (string.IsNullOrEmpty(driverDesc)) continue;
-
-                    string deviceIdBefore = device.GetValue("DeviceID")?.ToString() ?? "(не задан)";
-                    string hardwareIdBefore = device.GetValue("HardwareID")?.ToString() ?? "(не задан)";
-
-                    string newDeviceId = GenerateGpuDeviceId();
-
-                    string gpuClassPath = @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}";
-                    BackupRegistryValue($"{gpuClassPath}\\{subkey}", "DeviceID", $"{gpuClassPath}\\{subkey}|DeviceID");
-                    BackupRegistryValue($"{gpuClassPath}\\{subkey}", "HardwareID", $"{gpuClassPath}\\{subkey}|HardwareID");
-
-                    device.SetValue("DeviceID", newDeviceId);
-
-                    if (device.GetValue("HardwareID") != null)
+                    try
                     {
-                        device.SetValue("HardwareID", new string[] { newDeviceId });
-                    }
+                        using var device = baseKey.OpenSubKey($"{gpuClassPath}\\{subkey}", true);
+                        if (device == null) continue;
 
-                    WriteLog("gpu", $"DriverDesc: {driverDesc}, DeviceID: {deviceIdBefore}, HardwareID: {hardwareIdBefore}",
-                        $"DriverDesc: {driverDesc}, DeviceID: {newDeviceId}, HardwareID: {newDeviceId}");
+                        string driverDesc = device.GetValue("DriverDesc")?.ToString() ?? "";
+                        if (string.IsNullOrEmpty(driverDesc)) continue;
+
+                        string deviceIdBefore = device.GetValue("DeviceID")?.ToString() ?? "(не задан)";
+                        string hardwareIdBefore = device.GetValue("HardwareID")?.ToString() ?? "(не задан)";
+                        string newDeviceId = GenerateGpuDeviceId();
+
+                        string fullKeyPath = $"{gpuClassPath}\\{subkey}";
+                        BackupRegistryValue(fullKeyPath, "DeviceID", $"{fullKeyPath}|DeviceID");
+                        BackupRegistryValue(fullKeyPath, "HardwareID", $"{fullKeyPath}|HardwareID");
+
+                        try
+                        {
+                            device.SetValue("DeviceID", newDeviceId);
+                            if (device.GetValue("HardwareID") != null)
+                            {
+                                device.SetValue("HardwareID", new string[] { newDeviceId });
+                            }
+
+                            WriteLog("gpu", $"DriverDesc: {driverDesc}, DeviceID: {deviceIdBefore}, HardwareID: {hardwareIdBefore}",
+                                $"DriverDesc: {driverDesc}, DeviceID: {newDeviceId}, HardwareID: {newDeviceId}");
+                        }
+                        catch (UnauthorizedAccessException)
+                        {
+                            using var readOnly = baseKey.OpenSubKey($"{gpuClassPath}\\{subkey}", false);
+                            if (readOnly != null)
+                            {
+                                WriteLog("gpu", $"DriverDesc: {driverDesc}", "GPU: нет прав на запись, пропущено", success: false);
+                            }
+                            else
+                            {
+                                WriteLog("gpu", $"DriverDesc: {driverDesc}", "GPU: ключ недоступен, пропущено", success: false);
+                            }
+                        }
+                        catch (SecurityException)
+                        {
+                            using var readOnly = baseKey.OpenSubKey($"{gpuClassPath}\\{subkey}", false);
+                            if (readOnly != null)
+                            {
+                                WriteLog("gpu", $"DriverDesc: {driverDesc}", "GPU: нет прав на запись, пропущено", success: false);
+                            }
+                            else
+                            {
+                                WriteLog("gpu", $"DriverDesc: {driverDesc}", "GPU: ключ недоступен, пропущено", success: false);
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            WriteLog("gpu", $"DriverDesc: {driverDesc}", $"GPU: ошибка записи: {ex.Message}", success: false);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        WriteLog("gpu", $"Подключ {subkey}", $"Ошибка: {ex.Message}", success: false);
+                    }
                 }
             }
             catch (Exception ex)
             {
-                throw new Exception("Ошибка спуфа GPU: " + ex.Message);
+                WriteLog("gpu", "", $"Ошибка открытия класса видеокарт: {ex.Message}", success: false);
             }
         }
 
