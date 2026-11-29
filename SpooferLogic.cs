@@ -64,8 +64,8 @@ namespace Spoofer
             const string digits = "0123456789";
             const string letters = "abcdefghijklmnopqrstuvwxyz";
             var random = new Random();
-            var id = new char[32];
-            for (int i = 0; i < 32; i++)
+            var id = new char[length];
+            for (int i = 0; i < length; i++)
             {
                 if (i == 8 || i == 13 || i == 18 || i == 23)
                     id[i] = '-';
@@ -137,12 +137,23 @@ namespace Spoofer
             OnLog?.Invoke(tag, before, after, success);
         }
 
+        private static void CheckAdmin()
+        {
+            var identity = System.Security.Principal.WindowsIdentity.GetCurrent();
+            var principal = new System.Security.Principal.WindowsPrincipal(identity);
+            if (!principal.IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator))
+            {
+                throw new Exception("Запустите программу от имени администратора");
+            }
+        }
+
         // === Методы спуфинга ===
 
         public static void SpoofDisk()
         {
             try
             {
+                CheckAdmin();
                 using var scsiPorts = Registry.LocalMachine.OpenSubKey("HARDWARE\\DEVICEMAP\\Scsi");
                 if (scsiPorts == null) throw new Exception("HARDWARE\\DEVICEMAP\\Scsi не найден");
 
@@ -210,6 +221,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var networkAdapters = Registry.LocalMachine.OpenSubKey(
                     "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e972-e325-11ce-bfc1-08002be10318}");
                 if (networkAdapters == null) throw new Exception("Класс сетевых адаптеров не найден");
@@ -245,6 +257,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var hwGuid = Registry.LocalMachine.OpenSubKey(
                     "SYSTEM\\CurrentControlSet\\Control\\IDConfigDB\\Hardware Profiles\\0001", true);
                 if (hwGuid == null) throw new Exception("HwProfileGuid ключ не найден");
@@ -266,6 +279,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var machineIdKey = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\SQMClient", true);
                 if (machineIdKey == null) throw new Exception("SQMClient ключ не найден");
 
@@ -286,6 +300,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var sysInfo = Registry.LocalMachine.OpenSubKey(
                     "SYSTEM\\CurrentControlSet\\Control\\SystemInformation", true);
                 if (sysInfo == null) throw new Exception("SystemInformation ключ не найден");
@@ -308,11 +323,12 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var cryptoKey = Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Cryptography", true);
                 if (cryptoKey == null) throw new Exception("Cryptography ключ не найден");
 
                 string before = cryptoKey.GetValue("MachineGuid")?.ToString() ?? "(не задан)";
-                string after = RandomIdprid2(10);
+                string after = RandomIdprid2(32);
                 cryptoKey.SetValue("MachineGuid", after);
 
                 WriteLog("machineguid", $"MachineGuid: {before}", $"MachineGuid: {after}");
@@ -327,6 +343,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 string newName = "SecHex-" + RandomId(7);
                 string originalName = "";
 
@@ -383,6 +400,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var displaySettings = Registry.CurrentUser.OpenSubKey(
                     "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\RunMRU", true);
                 if (displaySettings == null) throw new Exception("RunMRU ключ не найден");
@@ -406,6 +424,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var efi = Registry.LocalMachine.OpenSubKey(
                     "SYSTEM\\CurrentControlSet\\Control\\Nsi\\{eb004a03-9b1a-11d4-9123-0050047759bc}\\26", true);
                 if (efi == null) throw new Exception("EFI ключ не найден");
@@ -426,6 +445,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var smbios = Registry.LocalMachine.OpenSubKey(
                     "HARDWARE\\DESCRIPTION\\System\\BIOS", true);
                 if (smbios == null) throw new Exception("SMBIOS BIOS ключ не найден");
@@ -446,6 +466,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var productKey = Registry.LocalMachine.OpenSubKey(
                     "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", true);
                 if (productKey == null) throw new Exception("Windows NT CurrentVersion ключ не найден");
@@ -466,6 +487,7 @@ namespace Spoofer
         {
             try
             {
+                CheckAdmin();
                 using var key = Registry.LocalMachine.OpenSubKey(
                     "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion", true);
                 if (key == null) throw new Exception("Windows NT CurrentVersion ключ не найден");
@@ -479,6 +501,62 @@ namespace Spoofer
             catch (Exception ex)
             {
                 throw new Exception("Ошибка спуфа Installation ID: " + ex.Message);
+            }
+        }
+
+        private static string GenerateGpuDeviceId()
+        {
+            const string hex = "0123456789ABCDEF";
+            var random = new Random();
+
+            string dev = "";
+            for (int i = 0; i < 4; i++)
+                dev += hex[random.Next(hex.Length)];
+
+            string subsys = "";
+            for (int i = 0; i < 8; i++)
+                subsys += hex[random.Next(hex.Length)];
+
+            return $"PCI\\VEN_10DE&DEV_{dev}&SUBSYS_{subsys}&REV_A1";
+        }
+
+        public static void SpoofGPU()
+        {
+            try
+            {
+                CheckAdmin();
+
+                using var gpuClass = Registry.LocalMachine.OpenSubKey(
+                    @"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}", true);
+                if (gpuClass == null) throw new Exception("Класс видеокарт не найден");
+
+                foreach (string subkey in gpuClass.GetSubKeyNames())
+                {
+                    using var device = gpuClass.OpenSubKey(subkey, true);
+                    if (device == null) continue;
+
+                    string driverDesc = device.GetValue("DriverDesc")?.ToString() ?? "";
+                    if (string.IsNullOrEmpty(driverDesc)) continue;
+
+                    string deviceIdBefore = device.GetValue("DeviceID")?.ToString() ?? "(не задан)";
+                    string hardwareIdBefore = device.GetValue("HardwareID")?.ToString() ?? "(не задан)";
+
+                    string newDeviceId = GenerateGpuDeviceId();
+
+                    device.SetValue("DeviceID", newDeviceId);
+
+                    if (device.GetValue("HardwareID") != null)
+                    {
+                        device.SetValue("HardwareID", new string[] { newDeviceId });
+                    }
+
+                    WriteLog("gpu", $"DriverDesc: {driverDesc}, DeviceID: {deviceIdBefore}, HardwareID: {hardwareIdBefore}",
+                        $"DriverDesc: {driverDesc}, DeviceID: {newDeviceId}, HardwareID: {newDeviceId}");
+                }
+            }
+            catch (Exception ex)
+            {
+                throw new Exception("Ошибка спуфа GPU: " + ex.Message);
             }
         }
 
